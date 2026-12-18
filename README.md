@@ -4,10 +4,12 @@ A small, read-only Windows companion for **Path of Exile 2**. It sits in the tra
 
 - **Detects and explains crashes.** It notices when the game exits without "Closing game gracefully", matches the exit with
   Windows' own crash records, classifies the cause (game bug, GPU driver, overlay, hardware, memory, disk) and lists
-  client-side fixes to try, in order.
+  client-side fixes to try, in order. If the GPU was overheating or its power protection tripped just before the crash,
+  it says so and puts that fix first.
 - **Tracks map performance by gateway.** For every area it records gateway, instance server, instance connect time,
   load time, disconnects and crashes from the log. While the game runs it also records ping to the instance server, and the
-  game's CPU, GPU, VRAM and RAM use (FPS too, if PresentMon is set up). It then reports trends such as
+  game's CPU, GPU, VRAM and RAM use, FPS, and the graphics card's temperature, power, clocks and slowdown reasons.
+  It then reports trends such as
   "Digsite loads 40% faster on Texas than California".
 - **Prepares reports for Grinding Gear Games** when the evidence points at the game or the servers rather than your PC.
   It builds a redacted report and zip. **Nothing is sent automatically**: you review it and post it on GGG's feedback forum
@@ -37,14 +39,31 @@ The sidecar is strictly an observer:
 | Reads `poe2_production_Config.ini` | Change game or Windows settings |
 | Lists process names to see whether the game is running | Open a handle to the game process, read its memory, inject code or send input |
 | Reads Windows performance counters (served by Windows, not the game) | Hook or overlay the game's rendering |
+| Listens to Windows' graphics events (ETW) to count the game's frames | Load anything into the game |
+| Reads GPU sensors through the NVIDIA (NVML) or AMD (ADLX) driver library | Change clocks, fans, power or any driver setting |
 | Reads Application/System event logs and `%LOCALAPPDATA%\CrashDumps` | Require administrator rights |
 | Pings the instance server (one ICMP echo per sample; can be turned off) | Connect to game ports |
 
 It runs at below-normal CPU priority as a normal user (`asInvoker`). The window is an ordinary desktop window, so it
 works next to the game in borderless windowed mode. Closing it hides it to the tray; exit from the tray menu.
 
-FPS is optional and comes from Intel's [PresentMon](https://github.com/GameTechDev/PresentMon), which reads Windows'
-ETW graphics events (no injection). It needs administrator rights or membership of the *Performance Log Users* group.
+**FPS** comes from the graphics events Windows raises whenever any program shows a frame (DXGI present, Direct3D 9
+present and the graphics kernel's present event). PresentMon and NVIDIA FrameView use the same source; the sidecar reads
+it directly, so there is nothing else to install. Windows only lets administrators and members of the *Performance Log
+Users* group read these events. To allow it for your account once, run this in an administrator terminal, then sign out
+and back in:
+
+```powershell
+net localgroup "Performance Log Users" "$env:USERNAME" /add
+```
+
+The Settings tab shows the exact command for your account; the sidecar never changes the group itself. Without it,
+everything else works and FPS shows "–".
+
+**GPU sensors** (temperature, hotspot, power and power limit, clocks, fan, and NVIDIA's slowdown reasons such as thermal
+slowdown or power brake) come from the driver's own library: `nvml.dll` on NVIDIA, `amdadlx64.dll` on AMD. They need no
+extra install or administrator rights. Neither library gives the frame rate of another program (AMD's ADLX FPS only works
+in exclusive full-screen), which is why FPS comes from Windows' events instead.
 
 ## Data sources
 
@@ -57,6 +76,8 @@ ETW graphics events (no injection). It needs administrator rights or membership 
 | Disconnects | `Abnormal disconnect: …` |
 | Crash details | Event log *Application Error* 1000 (module, exception code, offset, PID), *Application Hang* 1002 |
 | Crash context | GPU resets (Display 4101, nvlddmkm 153), WHEA, resource exhaustion, Kernel-Power 41, disk errors |
+| GPU state before a crash | GPU sensor readings the sidecar took in the 3 minutes before it |
+| FPS | ETW events Microsoft-Windows-DXGI #42, Microsoft-Windows-D3D9 #1, Microsoft-Windows-DxgKrnl #184 |
 
 Chat, whispers, guild and party lines are skipped everywhere and never stored or reported.
 
@@ -99,7 +120,9 @@ tests/PoE2Sidecar.Tests   Unit tests built from real Client.txt lines, plus an o
 
 - Ping uses ICMP; if an instance server stops answering, ping shows "no reply" while the game is unaffected.
 - Historical runs (from before the sidecar was installed) have log-based metrics only: load time, connect time,
-  disconnects and crashes. Ping, CPU/GPU and FPS exist only for runs played while the sidecar was running.
+  disconnects and crashes. Ping, CPU/GPU, GPU sensors and FPS exist only for runs played while the sidecar was running.
+- AMD GPU sensors use ADLX's C interface and haven't been tested on AMD hardware yet; if they fail, the sidecar runs
+  without them.
 - Windows keeps crash events for a limited time, so very old crashes are matched from the log alone.
 - Trends cover the past 7 days by default (change it on the Maps tab). A map is compared across two gateways once it has
   3 runs on each; all maps together need 9 runs per gateway. Only runs from game versions played on both gateways are

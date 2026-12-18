@@ -41,6 +41,45 @@ public sealed class SidecarDb : IDisposable
                 kind TEXT, exception_code TEXT, module TEXT, classification TEXT, confidence TEXT,
                 suggest_report INTEGER, headline TEXT, report_json TEXT, analyzed_at TEXT);
             """);
+        // GPU sensor columns were added later; add them to databases created before that.
+        var have = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var cmd = Cmd("PRAGMA table_info(samples)"))
+        using (var rd = cmd.ExecuteReader())
+            while (rd.Read()) have.Add(rd.GetString(1));
+        foreach (var (col, type) in GpuColumns)
+            if (!have.Contains(col)) Exec($"ALTER TABLE samples ADD COLUMN {col} {type}");
+        Exec("CREATE INDEX IF NOT EXISTS ix_samples_pid_time ON samples(pid, time)");
+    }
+
+    private static readonly (string Col, string Type)[] GpuColumns =
+    [
+        ("gpu_vendor", "TEXT"), ("gpu_name", "TEXT"), ("gpu_temp", "REAL"), ("gpu_hotspot", "REAL"), ("gpu_slowdown_temp", "REAL"),
+        ("gpu_power", "REAL"), ("gpu_power_limit", "REAL"), ("gpu_clock", "INTEGER"), ("gpu_mem_clock", "INTEGER"),
+        ("gpu_fan_pct", "INTEGER"), ("gpu_fan_rpm", "INTEGER"), ("gpu_usage", "REAL"), ("gpu_throttle", "INTEGER"),
+    ];
+
+    /// <summary>GPU sensor readings the sidecar recorded for <paramref name="pid"/> between two times, oldest first.</summary>
+    public List<(DateTime Time, GpuReading Reading)> LoadGpuReadings(int pid, DateTime from, DateTime to)
+    {
+        lock (_lock)
+        {
+            using var cmd = Cmd("""
+                SELECT time,gpu_vendor,gpu_name,gpu_temp,gpu_hotspot,gpu_slowdown_temp,gpu_power,gpu_power_limit,gpu_clock,
+                       gpu_mem_clock,gpu_fan_pct,gpu_fan_rpm,gpu_usage,gpu_throttle
+                FROM samples WHERE pid=$pid AND time>=$from AND time<=$to AND gpu_vendor IS NOT NULL ORDER BY time
+                """, ("$pid", pid), ("$from", from.ToString(Ts)), ("$to", to.ToString(Ts)));
+            using var rd = cmd.ExecuteReader();
+            var list = new List<(DateTime, GpuReading)>();
+            double? D(int i) => rd.IsDBNull(i) ? null : rd.GetDouble(i);
+            int? I(int i) => rd.IsDBNull(i) ? null : rd.GetInt32(i);
+            while (rd.Read())
+            {
+                var t = DateTime.ParseExact(rd.GetString(0), Ts, CultureInfo.InvariantCulture);
+                list.Add((t, new GpuReading(rd.GetString(1), rd.IsDBNull(2) ? null : rd.GetString(2), D(3), D(4), D(5), D(6), D(7),
+                    I(8), I(9), I(10), I(11), D(12), rd.IsDBNull(13) ? null : (ulong)rd.GetInt64(13))));
+            }
+            return list;
+        }
     }
 
     public string? GetMeta(string key)
@@ -92,12 +131,19 @@ public sealed class SidecarDb : IDisposable
     {
         lock (_lock)
             Exec("""
-                INSERT INTO samples(time,pid,visit_key,cpu,ws_mb,gpu,vram_mb,ping_ms,ping_lost,fps,fps_low)
-                VALUES($t,$pid,$vk,$cpu,$ws,$gpu,$vram,$ping,$lost,$fps,$low)
+                INSERT INTO samples(time,pid,visit_key,cpu,ws_mb,gpu,vram_mb,ping_ms,ping_lost,fps,fps_low,
+                    gpu_vendor,gpu_name,gpu_temp,gpu_hotspot,gpu_slowdown_temp,gpu_power,gpu_power_limit,gpu_clock,gpu_mem_clock,
+                    gpu_fan_pct,gpu_fan_rpm,gpu_usage,gpu_throttle)
+                VALUES($t,$pid,$vk,$cpu,$ws,$gpu,$vram,$ping,$lost,$fps,$low,
+                    $gv,$gn,$gt,$gh,$gs,$gp,$gpl,$gc,$gmc,$gfp,$gfr,$gu,$gth)
                 """,
                 ("$t", p.Time.ToString(Ts)), ("$pid", p.Pid), ("$vk", p.VisitKey), ("$cpu", p.CpuPercent),
                 ("$ws", p.WorkingSetMb), ("$gpu", p.GpuPercent), ("$vram", p.VramMb), ("$ping", p.PingMs),
-                ("$lost", p.PingLost ? 1 : 0), ("$fps", p.Fps), ("$low", p.FpsLow1Pct));
+                ("$lost", p.PingLost ? 1 : 0), ("$fps", p.Fps), ("$low", p.FpsLow1Pct),
+                ("$gv", p.GpuHw?.Vendor), ("$gn", p.GpuHw?.Name), ("$gt", p.GpuHw?.TempC), ("$gh", p.GpuHw?.HotspotC),
+                ("$gs", p.GpuHw?.SlowdownTempC), ("$gp", p.GpuHw?.PowerW), ("$gpl", p.GpuHw?.PowerLimitW), ("$gc", p.GpuHw?.ClockMhz),
+                ("$gmc", p.GpuHw?.MemClockMhz), ("$gfp", p.GpuHw?.FanPercent), ("$gfr", p.GpuHw?.FanRpm), ("$gu", p.GpuHw?.UsagePercent),
+                ("$gth", p.GpuHw?.ThrottleReasons is ulong r ? (long?)r : null));
     }
 
     public void UpsertCrash(CrashReport r)

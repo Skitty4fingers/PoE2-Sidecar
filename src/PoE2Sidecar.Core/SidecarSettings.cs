@@ -10,8 +10,10 @@ public sealed class SidecarSettings
     /// <summary>Ping the current instance server (ICMP, one small packet per sample).</summary>
     public bool PingInstanceServer { get; set; } = true;
     public int SampleIntervalSeconds { get; set; } = 5;
-    /// <summary>Optional PresentMon executable for FPS; empty disables FPS capture.</summary>
-    public string? PresentMonPath { get; set; }
+    /// <summary>Measure FPS from Windows' graphics events (needs admin or the Performance Log Users group).</summary>
+    public bool CaptureFps { get; set; } = true;
+    /// <summary>Read GPU temperature, power, clocks and slowdown reasons through the NVIDIA/AMD driver.</summary>
+    public bool ReadGpuSensors { get; set; } = true;
     public bool AlwaysOnTop { get; set; }
     public bool StartMinimized { get; set; }
     public bool NotifyOnCrash { get; set; } = true;

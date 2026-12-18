@@ -84,6 +84,19 @@ public sealed class MainViewModel : Observable
     public string GpuText { get => _gpu; set => Set(ref _gpu, value); }
     public string RamText { get => _ram; set => Set(ref _ram, value); }
     public string FpsText { get => _fps; set => Set(ref _fps, value); }
+    private string _gpuTip = "Game's share of the GPU, and GPU temperature from the NVIDIA/AMD driver.";
+    public string GpuToolTip { get => _gpuTip; set => Set(ref _gpuTip, value); }
+    private Brush _gpuBrush = Brushes.White;
+    public Brush GpuBrush { get => _gpuBrush; set => Set(ref _gpuBrush, value); }
+    private string _fpsTip = "Average FPS (1% low), measured from Windows' graphics events.";
+    public string FpsToolTip { get => _fpsTip; set => Set(ref _fpsTip, value); }
+    private string _fpsStatus = "FPS is measured while the game runs.";
+    public string FpsStatus { get => _fpsStatus; set => Set(ref _fpsStatus, value); }
+    private string _gpuStatus = "";
+    public string GpuSensorStatus { get => _gpuStatus; set => Set(ref _gpuStatus, value); }
+    /// <summary>The one-time command that lets this Windows account read graphics events (run by the user, as administrator).</summary>
+    // In demo mode (--no-game, used for public screenshots) the account name is left out.
+    public string JoinPerfLogUsersCommand => $"net localgroup \"Performance Log Users\" \"{(_engine.WatchGame ? Environment.UserName : "your-user-name")}\" /add";
     private string _busyText = "";
     public string BusyText { get => _busyText; set { if (Set(ref _busyText, value)) Raise(nameof(HasBusyText)); } }
     public bool HasBusyText => !string.IsNullOrEmpty(BusyText);
@@ -112,9 +125,17 @@ public sealed class MainViewModel : Observable
         }
         PingText = s.PingMs is double p ? $"{p:0} ms" : s.GameRunning && s.InstanceIp is not null && Settings.PingInstanceServer ? "no reply" : "–";
         CpuText = s.Cpu is double c ? $"{c:0}%" : "–";
-        GpuText = s.Gpu is double g ? $"{g:0}%" : "–";
+        var hw = s.GpuHw;
+        GpuText = (s.Gpu is double g ? $"{g:0}%" : "–") + (hw?.TempC is double t ? $" {t:0}°C" : "");
+        GpuToolTip = hw is null
+            ? "Game's share of the GPU. GPU temperature appears here when the NVIDIA/AMD driver library is available."
+            : $"{hw.Name ?? hw.Vendor}: {hw.Describe()}" + (hw.ThermalThrottling ? "\nAt its temperature limit: the driver is lowering clocks to cool it." : "");
+        GpuBrush = (Brush)Application.Current.Resources[hw is { ThermalThrottling: true } or { HardwareSlowdown: true } ? "Warn" : "Fg"];
         RamText = s.WorkingSetMb is double w ? $"{w / 1024:0.0} GB" : "–";
         FpsText = s.Fps is double f ? (s.FpsLow is double l ? $"{f:0} ({l:0})" : $"{f:0}") : "–";
+        FpsToolTip = s.FpsNote is { } note ? note + " See Settings." : "Average FPS (1% low), measured from Windows' graphics events.";
+        FpsStatus = s.FpsNote ?? (s.GameRunning && s.Fps is not null ? "FPS capture is working." : "FPS is measured while the game runs.");
+        GpuSensorStatus = _engine.GpuSensorStatus;
     }
 
     // ---- crashes ----

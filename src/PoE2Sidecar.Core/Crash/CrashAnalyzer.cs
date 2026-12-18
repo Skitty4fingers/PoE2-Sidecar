@@ -1,3 +1,4 @@
+using PoE2Sidecar.Core.Perf;
 using PoE2Sidecar.Core.Platform;
 
 namespace PoE2Sidecar.Core.Crash;
@@ -28,6 +29,8 @@ public sealed class CrashContext
     public IReadOnlyList<SystemEventInfo> RecentGpuResets { get; init; } = [];
     /// <summary>Other game crashes in the previous 7 days, for spotting repeats and patch regressions.</summary>
     public IReadOnlyList<WerCrash> RecentCrashes { get; init; } = [];
+    /// <summary>GPU sensor readings the sidecar took in the minutes before the crash, oldest first (only if it was running).</summary>
+    public IReadOnlyList<(DateTime Time, GpuReading Reading)> GpuReadings { get; init; } = [];
 }
 
 /// <summary>
@@ -119,6 +122,14 @@ public static class CrashAnalyzer
             r.Evidence.Add($"Crash dump: {d.Path} ({d.Bytes / 1024 / 1024.0:0.#} MB).");
         if (c.MemOsUsedGb is double used && c.MemTotalGb is double total && total > 0)
             r.Evidence.Add($"Last memory report in log: system using {used:0.#} of {total:0.#} GB.");
+        if (c.GpuReadings.Count > 0)
+        {
+            var (t, g) = c.GpuReadings[^1];
+            var before = (r.Time - t).TotalSeconds;
+            r.Evidence.Add($"GPU sensors {(before >= 0 ? $"{before:0}s before" : $"{-before:0}s after")} the crash ({g.Name ?? g.Vendor}): {g.Describe()}.");
+            if (c.GpuReadings.Max(x => x.Reading.TempC) is double peak && g.TempC is double last && peak >= last + 3)
+                r.Evidence.Add($"Peak GPU temperature in the minutes before the crash: {peak:0}°C.");
+        }
         if (c.AreaName is not null) r.Evidence.Add($"Last area: {c.AreaName}.");
         if (c.OverlayTools.Count > 0) r.Evidence.Add($"Overlay/hook tools running now: {string.Join(", ", c.OverlayTools)}.");
         if (c.GameFolderHookFiles.Count > 0) r.Evidence.Add($"Hook DLLs in the game folder: {string.Join(", ", c.GameFolderHookFiles)}.");
@@ -146,6 +157,11 @@ public static class CrashAnalyzer
                       || code == "c0000017";
         bool diskErr = c.SystemEvents.Any(e => e.Source == "disk" && Within(e, -600, 60));
         bool duringLoad = LooksLikeCrashDuringLoad(c.LogTail);
+        var gpuWindow = c.GpuReadings.Where(x => x.Time >= crashTime.AddMinutes(-3) && x.Time <= crashTime.AddSeconds(15))
+            .Select(x => x.Reading).ToList();
+        bool gpuHot = gpuWindow.Any(g => g.ThermalThrottling);
+        bool gpuPowerFault = gpuWindow.Any(g => g.HardwareSlowdown);
+        double? peakGpuTemp = gpuWindow.Max(g => g.TempC);
         var overlay = OverlayModules.FirstOrDefault(o => module.StartsWith(o.Prefix, StringComparison.OrdinalIgnoreCase));
         var driver = GpuDriverModules.FirstOrDefault(d => module.StartsWith(d.Prefix, StringComparison.OrdinalIgnoreCase));
 
@@ -197,6 +213,16 @@ public static class CrashAnalyzer
                 tdr ? "The graphics driver timed out (TDR)" : $"Crash inside the {vendor} graphics driver");
             if (driver.Prefix is not null) r.Findings.Add($"The faulting module {module} is part of the {vendor} driver.");
             if (tdr) r.Findings.Add("Windows reset the graphics driver near the time of the crash. That happens when the GPU stops responding for ~2 seconds.");
+            if (gpuHot)
+            {
+                r.Confidence = Confidence.High;
+                r.Findings.Add($"The GPU was at its temperature limit just before this (peak {peakGpuTemp:0}°C, the driver was lowering clocks to cool it). " +
+                               "A GPU running at its thermal limit is a common cause of driver timeouts.");
+            }
+            if (gpuPowerFault)
+                r.Findings.Add("The card's own protection cut its clocks before the crash (hardware slowdown or power brake). That usually means a power delivery problem.");
+            if (!gpuHot && !gpuPowerFault && gpuWindow.Count > 0)
+                r.Findings.Add($"GPU temperature and power looked normal before the crash (peak {peakGpuTemp:0}°C, no slowdown), so overheating is unlikely here.");
             Fix(r, "Clean-install the graphics driver", "Install the latest driver with the 'clean install' option (or DDU in Safe Mode). If the problem began after a driver update, roll back one version.");
             Fix(r, $"Try the {otherRenderer} renderer", $"Options > Graphics > Renderer. You are using {renderer ?? "an unknown renderer"}; driver bugs are often renderer-specific.");
             Fix(r, "Remove GPU overclocks/undervolts", "Factory-overclocked cards sometimes need -50 to -100 MHz core to be stable in PoE2.");
@@ -248,6 +274,19 @@ public static class CrashAnalyzer
                            "or Windows Error Reporting being disabled.");
             Fix(r, "Check Reliability Monitor", "Run 'perfmon /rel' for a timeline of crashes around this time.");
         }
+
+        if (r.Classification != CrashClass.GpuDriver && gpuHot)
+            r.Findings.Add($"The GPU was at its temperature limit when the game went down (peak {peakGpuTemp:0}°C, thermal slowdown active). " +
+                           "Overheating more often causes driver resets than game crashes, but it is worth fixing either way.");
+        if (r.Classification != CrashClass.GpuDriver && gpuPowerFault)
+            r.Findings.Add("The GPU's hardware protection cut its clocks shortly before the crash (hardware slowdown or power brake), which points at power delivery.");
+        // GPU fixes go first when the sensors show the card struggling: they are measured, not guessed.
+        if (gpuPowerFault)
+            FixFirst(r, "Check the GPU's power delivery", "Make sure every GPU power connector is fully seated (12VHPWR/12V-2x6 especially), use a separate PSU cable per connector, " +
+                                                      "and check that the PSU is rated for the card. Hardware slowdown means the card's own protection tripped.");
+        if (gpuHot)
+            FixFirst(r, "Cool the GPU", "Clean dust from the card and case filters, improve case airflow, and use a more aggressive fan curve. " +
+                                        "Capping the power limit at 80-90% costs little FPS and cuts heat a lot. On an older card, dried-out thermal paste or pads are common.");
 
         if (earlierTdr.Count > 0 && r.Classification != CrashClass.GpuDriver)
             r.Findings.Add($"The graphics driver also reset {(int)(crashTime - earlierTdr[^1].Time).TotalMinutes} min before this crash. " +
@@ -356,6 +395,12 @@ public static class CrashAnalyzer
     private static void Fix(CrashReport r, string title, string detail)
     {
         if (!r.Remediations.Any(x => x.Title == title)) r.Remediations.Add(new Remediation(title, detail));
+    }
+
+    private static void FixFirst(CrashReport r, string title, string detail)
+    {
+        r.Remediations.RemoveAll(x => x.Title == title);
+        r.Remediations.Insert(0, new Remediation(title, detail));
     }
 }
 

@@ -119,13 +119,13 @@
         <span class="tag">Crashes</span>
         <h3>Explains each crash</h3>
         <p>Spots exits without "Closing game gracefully", matches them with Windows crash records, and names the
-          likely cause: game bug, GPU driver, overlay, memory, disk or hardware. Then it lists fixes to try, in order.</p>
+          likely cause: game bug, GPU driver, overlay, memory, disk or hardware. If the GPU was overheating or its power protection tripped just before, it says so. Then it lists fixes to try, in order.</p>
       </div>
       <div class="card">
         <span class="tag">Maps</span>
         <h3>Compares gateways per map</h3>
         <p>Records gateway, instance connect time, load time, disconnects and crashes for every area. While you play
-          it adds ping, CPU, GPU, VRAM, RAM and optional FPS.</p>
+          it adds ping, CPU, GPU, VRAM, RAM, FPS, and the graphics card's temperature, power and clocks.</p>
       </div>
       <div class="card">
         <span class="tag">Insights</span>
@@ -162,7 +162,7 @@
       <figure><img src="img/insights.png" width="426" height="606" alt="Insights tab: gateway comparisons" loading="lazy">
         <figcaption><b>Insights</b>: one line per gateway pair, with a confidence label.</figcaption></figure>
       <figure><img src="img/settings.png" width="426" height="606" alt="Settings tab" loading="lazy">
-        <figcaption><b>Settings</b>: log location, sampling, optional PresentMon for FPS, alerts and report options.</figcaption></figure>
+        <figcaption><b>Settings</b>: log location, sampling, FPS and GPU sensors, alerts and report options.</figcaption></figure>
     </div>
   </section>
 
@@ -195,7 +195,7 @@
       <b>Run anyway</b>. Each release also has a <code>PoE2Sidecar.exe.sha256</code> file to check the download against,
       and the exe is built from the public source by GitHub Actions.
     </div>
-    <p class="meta">Your data (an SQLite database, settings and reports) stays on your PC in <code>%LOCALAPPDATA%\PoE2Sidecar</code>.</p>
+    <p class="meta"><b>FPS (optional):</b> Windows only lets administrators and the <i>Performance Log Users</i> group read graphics events. The Settings tab shows a one-line command to add your account; run it once in an administrator terminal, then sign out and back in. Everything else works without it.</p>, settings and reports) stays on your PC in <code>%LOCALAPPDATA%\PoE2Sidecar</code>.</p>
   </section>
 </main>
 

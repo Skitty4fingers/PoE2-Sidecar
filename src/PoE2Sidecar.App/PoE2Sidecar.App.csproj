@@ -15,7 +15,7 @@
     <RootNamespace>PoE2Sidecar.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>PoE2 Sidecar</Product>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <!-- WinForms is only used for the tray icon; WPF reads DPI awareness from app.manifest. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>

@@ -87,14 +87,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BrowsePresentMon_Click(object sender, RoutedEventArgs e)
+    private void CopyPerfCommand_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = "PresentMon|PresentMon*.exe|Programs|*.exe", Title = "Locate PresentMon" };
-        if (dlg.ShowDialog(this) == true)
-        {
-            _engine.Settings.PresentMonPath = dlg.FileName;
-            RefreshSettingsBindings();
-        }
+        try { Clipboard.SetText(ViewModel.JoinPerfLogUsersCommand); }
+        catch (System.Runtime.InteropServices.COMException) { } // clipboard busy; the text box can be copied by hand
     }
 
     private void SaveSettings_Click(object sender, RoutedEventArgs e)

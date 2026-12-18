@@ -1,4 +1,4 @@
-﻿<Window x:Class="PoE2Sidecar.App.MainWindow"
+<Window x:Class="PoE2Sidecar.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="PoE2 Sidecar" Width="440" Height="620" MinWidth="380" MinHeight="420"
@@ -40,9 +40,9 @@
                 <UniformGrid Columns="5" Margin="0,8,0,0">
                     <StackPanel><TextBlock Text="PING" Style="{StaticResource Muted}"/><TextBlock Text="{Binding PingText}" FontSize="14"/></StackPanel>
                     <StackPanel><TextBlock Text="CPU" Style="{StaticResource Muted}"/><TextBlock Text="{Binding CpuText}" FontSize="14"/></StackPanel>
-                    <StackPanel><TextBlock Text="GPU" Style="{StaticResource Muted}"/><TextBlock Text="{Binding GpuText}" FontSize="14"/></StackPanel>
+                    <StackPanel ToolTip="{Binding GpuToolTip}"><TextBlock Text="GPU" Style="{StaticResource Muted}"/><TextBlock Text="{Binding GpuText}" Foreground="{Binding GpuBrush}" FontSize="14"/></StackPanel>
                     <StackPanel><TextBlock Text="RAM" Style="{StaticResource Muted}"/><TextBlock Text="{Binding RamText}" FontSize="14"/></StackPanel>
-                    <StackPanel ToolTip="Average FPS (1% low). Needs PresentMon, set in Settings.">
+                    <StackPanel ToolTip="{Binding FpsToolTip}">
                         <TextBlock Text="FPS" Style="{StaticResource Muted}"/><TextBlock Text="{Binding FpsText}" FontSize="14"/>
                     </StackPanel>
                 </UniformGrid>
@@ -222,13 +222,20 @@
                             <TextBox Text="{Binding SampleIntervalSeconds}" Width="40" Margin="6,0"/>
                             <TextBlock Text="seconds" VerticalAlignment="Center"/>
                         </StackPanel>
-                        <TextBlock Text="PresentMon for FPS (optional)" Margin="0,8,0,2"/>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Browse…" Click="BrowsePresentMon_Click" Margin="6,0,0,0"/>
-                            <TextBox Text="{Binding PresentMonPath, UpdateSourceTrigger=PropertyChanged}"/>
+                        <CheckBox Content="Measure FPS" IsChecked="{Binding CaptureFps}" Margin="0,8,0,0"
+                                  ToolTip="Counts the game's frames from Windows' own graphics events, the same ones PresentMon and NVIDIA FrameView read."/>
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="20,2,0,0"
+                                   Text="{Binding DataContext.FpsStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="20,2,0,0"
+                                   Text="Windows only lets administrators and the 'Performance Log Users' group read these events. To allow it for your account once, run this in an administrator terminal, then sign out and back in. The sidecar never changes this itself."/>
+                        <DockPanel Margin="20,4,0,0">
+                            <Button DockPanel.Dock="Right" Content="Copy" Click="CopyPerfCommand_Click" Margin="6,0,0,0"/>
+                            <TextBox IsReadOnly="True" Text="{Binding DataContext.JoinPerfLogUsersCommand, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}"/>
                         </DockPanel>
-                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="0,2,0,0"
-                                   Text="Intel's PresentMon reads Windows' own graphics events (ETW); nothing is injected. It needs administrator rights or membership of the 'Performance Log Users' group."/>
+                        <CheckBox Content="Read GPU temperature, power and clocks" IsChecked="{Binding ReadGpuSensors}" Margin="0,8,0,0"
+                                  ToolTip="Through the NVIDIA (NVML) or AMD (ADLX) driver library. Read-only: never changes clocks, fans or power."/>
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource Muted}" Margin="20,2,0,0"
+                                   Text="{Binding DataContext.GpuSensorStatus, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
                         <TextBlock Text="Window and alerts" Style="{StaticResource H2}"/>
                         <CheckBox Content="Keep window on top" IsChecked="{Binding AlwaysOnTop}"/>

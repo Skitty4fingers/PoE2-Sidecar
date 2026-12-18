@@ -13,7 +13,7 @@ namespace PoE2Sidecar.Core;
 public sealed record LiveStatus(
     bool GameRunning, int? Pid, string? Gateway, string? Area, string? InstanceIp,
     double? PingMs, double? Cpu, double? Gpu, double? WorkingSetMb, double? VramMb, double? Fps, double? FpsLow,
-    string? LogPath, string? Message);
+    string? LogPath, string? Message, GpuReading? GpuHw = null, string? FpsNote = null);
 
 public sealed record GatewayPing(GatewayInfo Gateway, double? AvgMs, int Lost, int Sent);
 
@@ -38,7 +38,10 @@ public sealed class SidecarEngine : IDisposable
     private LogTailer? _tailer;
     private Thread? _thread;
     private PerfSampler? _sampler;
-    private PresentMonReader? _presentMon;
+    private EtwFrameCapture? _frames;
+    private IGpuSensors? _gpuSensors;
+    private bool _gpuSensorsTried;
+    private DateTime _framesTried = DateTime.MinValue;
     private int _samplerPid;
     private long _lastOpeningOffset = -1;
     private bool _ingesting;
@@ -227,11 +230,27 @@ public sealed class SidecarEngine : IDisposable
             StopSampler();
             _sampler = new PerfSampler(s.Pid);
             _samplerPid = s.Pid;
-            if (!string.IsNullOrWhiteSpace(Settings.PresentMonPath))
+        }
+
+        if (Settings.CaptureFps)
+        {
+            _frames ??= new EtwFrameCapture();
+            if (_frames.IsRunning) _frames.Start(s.Pid); // follows a new game process
+            // Otherwise retry now and then: the user may have joined Performance Log Users and signed in again.
+            else if (DateTime.Now - _framesTried > TimeSpan.FromMinutes(2))
             {
-                _presentMon = new PresentMonReader();
-                _presentMon.Start(Settings.PresentMonPath!, s.Pid);
+                _framesTried = DateTime.Now;
+                _frames.Start(s.Pid);
             }
+        }
+        else if (_frames is not null) { _frames.Dispose(); _frames = null; }
+
+        GpuReading? hw = null;
+        if (Settings.ReadGpuSensors)
+        {
+            if (!_gpuSensorsTried) { _gpuSensorsTried = true; _gpuSensors = GpuSensors.Open(); }
+            try { hw = _gpuSensors?.Read(); }
+            catch (Exception e) when (e is not OutOfMemoryException) { hw = null; }
         }
 
         var (cpu, ws, gpu, vram) = _sampler.SampleCountersAsync().GetAwaiter().GetResult();
@@ -239,22 +258,37 @@ public sealed class SidecarEngine : IDisposable
         (double? Ms, bool Lost) ping = (null, false);
         if (Settings.PingInstanceServer && area?.InstanceIp is { } ip)
             ping = _sampler.PingAsync(ip).GetAwaiter().GetResult();
-        var (fps, low) = _presentMon?.Drain() ?? (null, null);
+        var (fps, low) = _frames is { IsRunning: true } ? _frames.Drain() : (null, null);
 
-        var sample = new PerfSample(DateTime.Now, s.Pid, area?.Key, cpu, ws, gpu, vram, ping.Ms, ping.Lost, fps, low);
+        var sample = new PerfSample(DateTime.Now, s.Pid, area?.Key, cpu, ws, gpu, vram, ping.Ms, ping.Lost, fps, low, hw);
         _db!.InsertSample(sample);
         SetStatus(new LiveStatus(true, s.Pid, s.Gateway, area?.DisplayName, area?.InstanceIp, ping.Ms, cpu, gpu, ws, vram, fps, low,
-            LogPath, _presentMon?.LastError is { } err && !_presentMon.IsRunning ? "PresentMon: " + err : null));
+            LogPath, null, hw, FrameCaptureStatus));
     }
 
     private void StopSampler()
     {
         _sampler?.Dispose();
         _sampler = null;
-        _presentMon?.Dispose();
-        _presentMon = null;
+        _frames?.Stop();
+        _framesTried = DateTime.MinValue;
         _samplerPid = 0;
     }
+
+    /// <summary>One line about FPS capture for the UI: null while it works.</summary>
+    public string? FrameCaptureStatus =>
+        !Settings.CaptureFps ? "FPS capture is off."
+        : _frames is null ? null
+        : _frames.NeedsPermission ? "FPS needs the 'Performance Log Users' group."
+        : _frames.LastError is { } e ? "FPS capture failed: " + e
+        : null;
+
+    /// <summary>Which GPU sensor library is in use, for the Settings tab.</summary>
+    public string GpuSensorStatus =>
+        !Settings.ReadGpuSensors ? "GPU sensors are off."
+        : !_gpuSensorsTried ? "GPU sensors are read once the game is running."
+        : _gpuSensors is null ? "No NVIDIA (NVML) or AMD (ADLX) driver library found; GPU temperature is unavailable."
+        : $"Reading {_gpuSensors.Vendor} GPU sensors through the driver.";
 
     /// <summary>
     /// Looks for crashes: sessions that ended without a graceful exit, matched with Windows crash records.
@@ -303,6 +337,7 @@ public sealed class SidecarEngine : IDisposable
                 GameFolderHookFiles = hookFiles,
                 RecentGpuResets = gpuResets.Where(e => e.Time >= crashTime.AddDays(-7)).ToList(),
                 RecentCrashes = wer.Where(x => x != w && x.Time <= crashTime && x.Time >= crashTime.AddDays(-7)).Append(w).OfType<WerCrash>().ToList(),
+                GpuReadings = db.LoadGpuReadings(s.Pid, crashTime.AddMinutes(-5), crashTime.AddSeconds(15)),
             };
             var report = CrashAnalyzer.Analyze(ctx);
             db.UpsertCrash(report);
@@ -330,6 +365,7 @@ public sealed class SidecarEngine : IDisposable
                 GameFolderHookFiles = hookFiles,
                 RecentGpuResets = gpuResets.Where(e => e.Time >= w.Time.AddDays(-7)).ToList(),
                 RecentCrashes = wer.Where(x => x.Time <= w.Time && x.Time >= w.Time.AddDays(-7)).ToList(),
+                GpuReadings = w.Pid is int wp ? db.LoadGpuReadings(wp, w.Time.AddMinutes(-5), w.Time.AddSeconds(15)) : [],
             };
             var report = CrashAnalyzer.Analyze(ctx);
             db.UpsertCrash(report);
@@ -434,6 +470,8 @@ public sealed class SidecarEngine : IDisposable
         _cts.Cancel();
         _thread?.Join(TimeSpan.FromSeconds(3));
         StopSampler();
+        _frames?.Dispose();
+        _gpuSensors?.Dispose();
         _db?.Dispose();
     }
 }

@@ -5,7 +5,7 @@ namespace PoE2Sidecar.Core.Perf;
 
 public sealed record PerfSample(
     DateTime Time, int Pid, string? VisitKey, double? CpuPercent, double? WorkingSetMb, double? GpuPercent,
-    double? VramMb, double? PingMs, bool PingLost, double? Fps, double? FpsLow1Pct);
+    double? VramMb, double? PingMs, bool PingLost, double? Fps, double? FpsLow1Pct, GpuReading? GpuHw = null);
 
 /// <summary>
 /// Samples the game's resource use through Windows performance counters (PDH) and pings the
