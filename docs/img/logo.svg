@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PoE2 Sidecar">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2A2D35"/>
+      <stop offset="1" stop-color="#16171B"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E2C27F"/>
+      <stop offset="1" stop-color="#B8893F"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#3A3D46" stroke-width="2"/>
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#C8A15A" stroke-width="2.5" opacity="0.28"/>
+  <path d="M9 34h12l4.5-11 6.5 21 5.5-15 3 5H55" fill="none" stroke="url(#gold)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

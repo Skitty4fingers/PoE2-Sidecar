@@ -3,224 +3,664 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PoE2 Sidecar: crash and map performance companion for Path of Exile 2</title>
-<meta name="description" content="A small, read-only Windows tray app that explains Path of Exile 2 crashes, suggests fixes, and compares map performance across gateways.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6' fill='%23C8A15A'/></svg>">
+<title>PoE2 Sidecar: crash help and gateway trends for Path of Exile 2</title>
+<meta name="description" content="A free, read-only Windows tray app for Path of Exile 2. It explains crashes and lists fixes, compares map performance across gateways, and measures FPS and GPU temperature, without touching the game.">
+<link rel="canonical" href="https://skitty4fingers.github.io/PoE2-Sidecar/">
+<meta name="theme-color" content="#121317">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PoE2 Sidecar">
+<meta property="og:title" content="PoE2 Sidecar: know why it crashed, pick the faster gateway">
+<meta property="og:description" content="Free, read-only Windows companion for Path of Exile 2: crash explanations with fixes, per-map gateway trends, FPS and GPU sensors.">
+<meta property="og:url" content="https://skitty4fingers.github.io/PoE2-Sidecar/">
+<meta property="og:image" content="https://skitty4fingers.github.io/PoE2-Sidecar/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PoE2 Sidecar logo and its Insights tab comparing gateways">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://skitty4fingers.github.io/PoE2-Sidecar/img/og.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "PoE2 Sidecar",
+  "operatingSystem": "Windows 10, Windows 11",
+  "applicationCategory": "UtilitiesApplication",
+  "description": "Read-only companion for Path of Exile 2 that explains crashes, compares gateway performance per map, and measures FPS and GPU sensors.",
+  "url": "https://skitty4fingers.github.io/PoE2-Sidecar/",
+  "downloadUrl": "https://github.com/Skitty4fingers/PoE2-Sidecar/releases/latest/download/PoE2Sidecar.exe",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+
 <style>
   :root {
-    --bg: #16171B; --panel: #1F2127; --panel-hi: #2A2D35; --line: #33363F;
-    --fg: #E6E6E9; --muted: #9A9DA6; --accent: #C8A15A; --good: #5FB97A; --info: #6A9FD9;
+    --bg: #121317; --bg-2: #16171B; --panel: #1C1E24; --panel-2: #23262D; --line: #30333B; --line-2: #3A3D46;
+    --fg: #ECECEF; --fg-2: #C9CBD2; --muted: #9A9DA6; --accent: #C8A15A; --accent-hi: #E2C27F;
+    --good: #5FB97A; --warn: #D9A441; --bad: #D9605A; --info: #6A9FD9;
+    --radius: 12px; --wrap: 1120px;
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Code", "Cascadia Mono", Consolas, ui-monospace, monospace;
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0; background: var(--bg); color: var(--fg);
-    font: 16px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
-  }
-  a { color: var(--accent); }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
-  header.top { border-bottom: 1px solid var(--line); }
-  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); text-decoration: none; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
-  nav a { color: var(--muted); text-decoration: none; margin-left: 20px; font-size: 15px; }
-  nav a:hover { color: var(--fg); }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 var(--font); -webkit-font-smoothing: antialiased; }
+  img { max-width: 100%; height: auto; }
+  a { color: var(--accent-hi); text-underline-offset: 3px; }
+  a:hover { color: #F0D59C; }
+  :focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 3px; border-radius: 6px; }
+  code, kbd { font-family: var(--mono); font-size: .88em; background: var(--panel-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; }
+  /* Grid children may shrink below their content (long commands scroll inside their box instead of widening the page). */
+  .hero .wrap > *, .split > *, .install > *, .tour > *, .steps > *, .features > *, .ro > *, .rel > * { min-width: 0; }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+  .skip { position: absolute; left: -9999px; top: 8px; background: var(--accent); color: #111; padding: 8px 14px; border-radius: 8px; z-index: 100; }
+  .skip:focus { left: 12px; }
 
-  .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; padding: 64px 0 48px; }
-  .hero h1 { font-size: 40px; line-height: 1.15; margin: 0 0 16px; letter-spacing: -0.5px; }
-  .hero p.lede { font-size: 18px; color: var(--muted); margin: 0 0 28px; max-width: 34em; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 6px;
-    background: var(--accent); color: #16171B; font-weight: 600; text-decoration: none; font-size: 16px;
-    border: 1px solid var(--accent);
-  }
-  .btn:hover { background: #d6b06b; }
-  .btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
-  .btn.ghost:hover { background: var(--panel); }
+  /* Nav */
+  header.nav { position: sticky; top: 0; z-index: 50; background: rgba(18,19,23,.78); backdrop-filter: saturate(140%) blur(12px);
+    -webkit-backdrop-filter: saturate(140%) blur(12px); border-bottom: 1px solid rgba(48,51,59,.7); }
+  header.nav .wrap { display: flex; align-items: center; height: 64px; gap: 28px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 650; font-size: 17px; letter-spacing: -.2px; }
+  .brand img { width: 30px; height: 30px; }
+  nav.links { display: flex; gap: 22px; margin-left: auto; }
+  nav.links a { color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav.links a:hover { color: var(--fg); }
+  .nav .btn { padding: 8px 14px; font-size: 14px; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 10px; font-weight: 600; font-size: 16px;
+    text-decoration: none; border: 1px solid transparent; transition: transform .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease; cursor: pointer; font-family: inherit; }
+  .btn svg { flex: none; }
+  .btn-primary { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: #17140D; box-shadow: 0 8px 24px rgba(200,161,90,.22), inset 0 1px 0 rgba(255,255,255,.35); }
+  .btn-primary:hover { color: #17140D; transform: translateY(-1px); box-shadow: 0 12px 30px rgba(200,161,90,.32), inset 0 1px 0 rgba(255,255,255,.35); }
+  .btn-ghost { background: rgba(35,38,45,.6); color: var(--fg); border-color: var(--line-2); }
+  .btn-ghost:hover { color: var(--fg); background: var(--panel-2); border-color: #4A4E58; }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(700px 420px at 78% 18%, rgba(200,161,90,.16), transparent 65%),
+                radial-gradient(600px 420px at 8% 100%, rgba(106,159,217,.08), transparent 60%); }
+  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px);
+    background-size: 44px 44px; -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent 85%); mask-image: linear-gradient(180deg, #000 10%, transparent 85%); }
+  .hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: 1.08fr .92fr; gap: 56px; align-items: center; padding-top: 72px; padding-bottom: 80px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: .4px; color: var(--accent-hi);
+    background: rgba(200,161,90,.08); border: 1px solid rgba(200,161,90,.25); padding: 5px 12px; border-radius: 999px; }
+  .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(95,185,122,.18); }
+  h1 { font-family: var(--display); font-size: clamp(36px, 5.2vw, 58px); line-height: 1.05; letter-spacing: -1.6px; margin: 22px 0 20px; font-weight: 700; }
+  h1 .gold { background: linear-gradient(90deg, var(--accent-hi), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { font-size: 19px; line-height: 1.6; color: var(--fg-2); margin: 0 0 32px; max-width: 34em; }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .meta { color: var(--muted); font-size: 14px; margin-top: 14px; }
-  .shot { width: 100%; max-width: 426px; border-radius: 8px; border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.45); display: block; margin-left: auto; }
+  .release-meta { margin-top: 16px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .release-meta span + span::before { content: "·"; margin-right: 14px; color: #5A5E68; }
+  .trust { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; padding: 0; list-style: none; }
+  .trust li { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fg-2); background: rgba(28,30,36,.8); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
+  .trust svg { color: var(--good); }
 
-  section { padding: 56px 0; border-top: 1px solid var(--line); }
-  h2 { font-size: 26px; margin: 0 0 8px; }
-  .sub { color: var(--muted); margin: 0 0 32px; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px; }
-  .card h3 { margin: 0 0 8px; font-size: 17px; }
+  .window { position: relative; justify-self: end; width: 100%; max-width: 424px; }
+  .window img { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--line-2);
+    box-shadow: 0 40px 100px rgba(0,0,0,.55), 0 0 0 10px rgba(200,161,90,.05); }
+  .window::before { content: ""; position: absolute; inset: 12% -10% -6% 10%; background: radial-gradient(closest-side, rgba(200,161,90,.25), transparent); filter: blur(30px); z-index: -1; }
+  .float { position: absolute; left: -64px; bottom: 64px; background: rgba(28,30,36,.92); border: 1px solid var(--line-2); border-radius: 12px; padding: 12px 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5); backdrop-filter: blur(6px); font-size: 13px; width: 228px; }
+  .float b { display: block; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--good); margin-bottom: 3px; }
+  .float span { color: var(--fg-2); }
+
+  /* Sections */
+  section { padding: 96px 0; }
+  section + section { border-top: 1px solid var(--line); }
+  .kicker { font-size: 13px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
+  h2 { font-family: var(--display); font-size: clamp(28px, 3.4vw, 40px); line-height: 1.12; letter-spacing: -.8px; margin: 0 0 14px; font-weight: 700; }
+  .sub { color: var(--fg-2); font-size: 18px; margin: 0 0 48px; max-width: 40em; }
+  .center { text-align: center; }
+  .center .sub { margin-left: auto; margin-right: auto; }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
+  .step { position: relative; padding: 26px 24px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .step::before { counter-increment: step; content: counter(step); position: absolute; top: -14px; left: 22px; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--bg); border: 1px solid var(--accent); color: var(--accent-hi); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+  .step h3 { margin: 4px 0 6px; font-size: 18px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .card { background: linear-gradient(180deg, rgba(35,38,45,.55), rgba(28,30,36,.55)); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px;
+    transition: border-color .2s ease, transform .2s ease; }
+  .card:hover { border-color: #4A4E58; transform: translateY(-2px); }
+  .icon { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 16px;
+    background: rgba(200,161,90,.1); border: 1px solid rgba(200,161,90,.25); color: var(--accent-hi); }
+  .card h3 { margin: 0 0 8px; font-size: 18px; letter-spacing: -.2px; }
   .card p { margin: 0; color: var(--muted); font-size: 15px; }
-  .tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
 
-  .tour { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
-  .tour figure { margin: 0; }
-  .tour img { width: 100%; border-radius: 6px; border: 1px solid var(--line); display: block; }
-  .tour figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+  /* Crash example */
+  .split { display: grid; grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: center; }
+  .split ul.points { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+  .points li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; color: var(--fg-2); }
+  .points li svg { color: var(--accent-hi); margin-top: 3px; }
+  .points b { color: var(--fg); }
+  .report { background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.45); overflow: hidden; font-size: 14.5px; }
+  .report-bar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+  .report-bar .pill { margin-left: auto; color: var(--muted); border: 1px solid var(--line-2); border-radius: 999px; padding: 1px 9px; font-size: 11.5px; }
+  .report-body { padding: 18px 20px 20px; }
+  .report h4 { margin: 0; font-size: 19px; letter-spacing: -.2px; }
+  .report .meta { color: var(--muted); font-size: 13px; margin: 2px 0 14px; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 6px; border: 1px solid; margin-left: 6px; vertical-align: 2px; }
+  .tag.warn { color: var(--warn); border-color: rgba(217,164,65,.5); }
+  .report h5 { margin: 14px 0 6px; font-size: 14px; color: var(--fg); }
+  .report ul, .report ol { margin: 0; padding-left: 20px; color: var(--fg-2); }
+  .report li { margin-bottom: 5px; }
+  .report ol li::marker { color: var(--accent-hi); font-weight: 700; }
+  .report ol span { display: block; color: var(--muted); font-size: 13.5px; }
+  .hl { color: var(--warn); font-weight: 600; }
 
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; }
-  td:first-child { color: var(--fg); }
-  td:last-child { color: var(--muted); }
+  /* Tour */
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 32px; }
+  .tabs button { font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); background: transparent; border: 0; padding: 8px 18px; border-radius: 9px; cursor: pointer; }
+  .tabs button:hover { color: var(--fg); }
+  .tabs button[aria-selected="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .tour { display: grid; grid-template-columns: 424px 1fr; gap: 56px; align-items: center; text-align: left; }
+  .tour img { width: 424px; border-radius: 10px; border: 1px solid var(--line-2); box-shadow: 0 30px 80px rgba(0,0,0,.45); display: block; }
+  .panel[hidden] { display: none; }
+  .panel h3 { font-size: 24px; margin: 0 0 10px; letter-spacing: -.4px; }
+  .panel p { color: var(--fg-2); margin: 0 0 14px; }
+  .panel ul { color: var(--muted); padding-left: 20px; margin: 0; }
+  .panel li { margin-bottom: 6px; }
+  .no-js .tabs { display: none; }
+  .no-js .panel[hidden] { display: grid; margin-bottom: 56px; }
 
-  ol.steps { padding-left: 20px; margin: 0; }
-  ol.steps li { margin-bottom: 10px; }
-  code { background: var(--panel-hi); padding: 1px 6px; border-radius: 4px; font-size: 14px; }
-  .note { background: var(--panel); border-left: 3px solid var(--info); padding: 14px 18px; border-radius: 4px; color: var(--muted); font-size: 15px; margin-top: 24px; }
+  /* Read-only table */
+  .ro { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .ro > div { padding: 22px 26px; }
+  .ro > div + div { border-left: 1px solid var(--line); }
+  .ro h3 { margin: 0 0 14px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+  .ro .does h3 { color: var(--good); }
+  .ro .never h3 { color: var(--bad); }
+  .ro ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .ro li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; color: var(--fg-2); font-size: 15px; }
+  .ro li svg { margin-top: 4px; }
+  .ro .does li svg { color: var(--good); }
+  .ro .never li svg { color: var(--bad); }
+  .ro-note { color: var(--muted); font-size: 15px; margin-top: 20px; }
 
-  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+  /* Install */
+  .install { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  ol.how { counter-reset: how; list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  ol.how li { counter-increment: how; display: grid; grid-template-columns: 34px 1fr; gap: 14px; color: var(--fg-2); }
+  ol.how li::before { content: counter(how); width: 30px; height: 30px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line-2);
+    display: grid; place-items: center; font-weight: 700; color: var(--accent-hi); font-size: 14px; }
+  ol.how b { color: var(--fg); }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; }
+  .box h3 { margin: 0 0 8px; font-size: 16px; }
+  .box p { margin: 0 0 10px; color: var(--muted); font-size: 15px; }
+  .box + .box { margin-top: 16px; }
+  .box.info { border-left: 3px solid var(--info); }
+  .cmd { display: flex; align-items: stretch; margin-top: 10px; border: 1px solid var(--line-2); border-radius: 10px; overflow: hidden; background: #0E0F12; }
+  .cmd code { flex: 1; background: none; border: 0; padding: 11px 14px; font-size: 13.5px; white-space: nowrap; overflow-x: auto; color: var(--fg-2); border-radius: 0; }
+  .cmd button { font: inherit; font-size: 13px; font-weight: 600; border: 0; border-left: 1px solid var(--line-2); background: var(--panel-2); color: var(--fg); padding: 0 14px; cursor: pointer; min-width: 74px; }
+  .cmd button:hover { background: #2C2F37; }
 
-  @media (max-width: 820px) {
-    .hero { grid-template-columns: 1fr; padding-top: 40px; }
-    .hero h1 { font-size: 32px; }
-    .shot { margin: 0 auto; }
-    .grid3, .tour { grid-template-columns: 1fr; }
-    nav { display: none; }
+  /* FAQ */
+  .faq { max-width: 820px; margin: 0 auto; display: grid; gap: 10px; }
+  .faq details { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 22px; }
+  .faq details[open] { border-color: var(--line-2); }
+  .faq summary { cursor: pointer; list-style: none; padding: 18px 0; font-weight: 600; font-size: 16.5px; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--accent-hi); font-size: 22px; line-height: 1; transition: transform .2s ease; }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details p { margin: 0 0 18px; color: var(--fg-2); }
+
+  /* Changelog */
+  .log { max-width: 820px; margin: 0 auto; display: grid; gap: 14px; }
+  .rel { display: grid; grid-template-columns: 130px 1fr; gap: 20px; padding: 22px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .rel .v { font-weight: 700; font-size: 18px; }
+  .rel .d { color: var(--muted); font-size: 13px; }
+  .rel ul { margin: 0; padding-left: 18px; color: var(--fg-2); }
+  .rel li { margin-bottom: 4px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--good); border: 1px solid rgba(95,185,122,.45); border-radius: 999px; padding: 0 8px; margin-top: 6px; }
+
+  /* CTA + footer */
+  .cta { text-align: center; padding: 96px 0; position: relative; overflow: hidden; }
+  .cta::before { content: ""; position: absolute; inset: 0; background: radial-gradient(600px 300px at 50% 100%, rgba(200,161,90,.14), transparent 70%); pointer-events: none; }
+  .cta .wrap { position: relative; }
+  .cta img { width: 64px; height: 64px; margin-bottom: 18px; }
+  .cta .actions { justify-content: center; }
+  footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 32px; justify-content: space-between; }
+  footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--fg-2); text-decoration: none; }
+  footer a:hover { color: var(--fg); }
+
+  /* Reveal on scroll (only with JS, and only if motion is welcome) */
+  .js .reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+  .js .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .js .reveal { opacity: 1; transform: none; transition: none; }
+    .btn, .card { transition: none; }
+  }
+
+  @media (max-width: 980px) {
+    nav.links { display: none; }
+    header.nav .btn { margin-left: auto; }
+    .hero .wrap { grid-template-columns: 1fr; gap: 48px; padding-top: 48px; }
+    .window { justify-self: center; }
+    .float { left: -16px; bottom: 28px; }
+    .split, .install, .tour { grid-template-columns: 1fr; }
+    .tour img { width: 100%; max-width: 424px; margin: 0 auto; }
+    .features { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 680px) {
+    section { padding: 72px 0; }
+    .steps, .features { grid-template-columns: 1fr; }
+    .steps { gap: 28px; }
+    .ro { grid-template-columns: 1fr; }
+    .ro > div + div { border-left: 0; border-top: 1px solid var(--line); }
+    .rel { grid-template-columns: 1fr; gap: 8px; }
+    .float { display: none; }
+    .tabs { display: flex; width: 100%; }
+    .tabs button { flex: 1; padding: 8px 6px; }
   }
 </style>
 </head>
-<body>
+<body class="no-js">
+<script>document.body.classList.replace('no-js', 'js');</script>
+<a class="skip" href="#main">Skip to content</a>
 
-<header class="top">
+<!-- Inline icon set -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.27 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m8.8 12.2 2.3 2.3 4.2-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-crash" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3.5 17.5 9 12l4 4 7.5-8.5M15 7.5h5.5V13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 16 4-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0V4.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15 15 5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 3.5V5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9.5h8M8 12.5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.5a4 4 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19.5" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="nav">
   <div class="wrap">
-    <a class="brand" href="#"><span class="dot"></span>PoE2 Sidecar</a>
-    <nav>
+    <a class="brand" href="#top" aria-label="PoE2 Sidecar home"><img src="img/logo.svg" alt="" width="30" height="30">PoE2 Sidecar</a>
+    <nav class="links" aria-label="Sections">
       <a href="#features">Features</a>
+      <a href="#crash-help">Crash help</a>
       <a href="#read-only">Read-only</a>
       <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
       <a href="https://github.com/Skitty4fingers/PoE2-Sidecar">GitHub</a>
     </nav>
+    <a class="btn btn-primary dl" href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases/latest/download/PoE2Sidecar.exe">
+      <svg width="16" height="16"><use href="#i-download"/></svg>Download</a>
   </div>
 </header>
 
-<main class="wrap">
-  <div class="hero">
-    <div>
-      <h1>Know why Path of Exile 2 crashed, and which gateway runs your maps best.</h1>
-      <p class="lede">PoE2 Sidecar is a small Windows tray app that runs next to the game. It explains crashes, lists fixes
-        to try on your PC, and compares load time, connect time, disconnects and crashes per map across gateways.
-        It only reads; it never touches the game.</p>
-      <div class="actions">
-        <a class="btn" id="download" href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases/latest/download/PoE2Sidecar.exe">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
-          Download PoE2Sidecar.exe
-        </a>
-        <a class="btn ghost" href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases">All releases</a>
+<main id="main">
+  <div class="hero" id="top">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>Free and open source · Windows 10/11</span>
+        <h1>Know why Path of Exile&nbsp;2 crashed. <span class="gold">Pick the gateway that runs your maps best.</span></h1>
+        <p class="lede">PoE2 Sidecar is a small tray app that runs next to the game. It explains each crash and lists fixes to try,
+          compares load and connect times per map across gateways, and shows FPS and GPU temperature while you play.
+          It only reads; it never touches the game.</p>
+        <div class="actions">
+          <a class="btn btn-primary dl" href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases/latest/download/PoE2Sidecar.exe">
+            <svg width="18" height="18"><use href="#i-download"/></svg>Download PoE2Sidecar.exe</a>
+          <a class="btn btn-ghost" href="https://github.com/Skitty4fingers/PoE2-Sidecar"><svg width="18" height="18"><use href="#i-github"/></svg>View source</a>
+        </div>
+        <div class="release-meta" id="release-meta" aria-live="polite">
+          <span>Single file, nothing to install</span><span>64-bit Windows 10/11</span><span>MIT licensed</span>
+        </div>
+        <ul class="trust" aria-label="Guarantees">
+          <li><svg width="15" height="15"><use href="#i-check"/></svg>Never reads game memory</li>
+          <li><svg width="15" height="15"><use href="#i-check"/></svg>Never injects or hooks</li>
+          <li><svg width="15" height="15"><use href="#i-check"/></svg>Nothing sent without you</li>
+        </ul>
       </div>
-      <div class="meta" id="release-meta">Windows 10/11, 64-bit · single file, nothing to install</div>
+      <div class="window">
+        <img src="img/insights.png" width="424" height="604" alt="The PoE2 Sidecar window on its Insights tab: Texas beats California on connect time and disconnects across all maps, with confidence labels." fetchpriority="high">
+        <div class="float" aria-hidden="true"><b>Trend · high confidence</b><span>Texas is better on connect time, 30 ms vs 45 ms, across 36 runs each.</span></div>
+      </div>
     </div>
-    <img class="shot" src="img/insights.png" width="426" height="606"
-         alt="PoE2 Sidecar Insights tab comparing Texas and California gateways">
   </div>
 
-  <section id="features">
-    <h2>What it does</h2>
-    <p class="sub">Everything comes from the game's log file and Windows' own records.</p>
-    <div class="grid3">
-      <div class="card">
-        <span class="tag">Crashes</span>
-        <h3>Explains each crash</h3>
-        <p>Spots exits without "Closing game gracefully", matches them with Windows crash records, and names the
-          likely cause: game bug, GPU driver, overlay, memory, disk or hardware. If the GPU was overheating or its power protection tripped just before, it says so. Then it lists fixes to try, in order.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Maps</span>
-        <h3>Compares gateways per map</h3>
-        <p>Records gateway, instance connect time, load time, disconnects and crashes for every area. While you play
-          it adds ping, CPU, GPU, VRAM, RAM, FPS, and the graphics card's temperature, power and clocks.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Insights</span>
-        <h3>Trends with a confidence label</h3>
-        <p>"Digsite: Texas is better on load time 1.0s vs 1.9s." Each trend only compares runs from the same game
-          version and says how much data it rests on.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Discover</span>
-        <h3>A button for missed crashes</h3>
-        <p>If the sidecar wasn't running or didn't notice, <b>Discover crash</b> re-reads the log and Windows records for
-          the last 48 hours.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Reports</span>
-        <h3>Reports for Grinding Gear Games</h3>
-        <p>When the evidence points at the game or servers, it builds a redacted report and zip. Chat, account and
-          folder names are removed. Nothing is sent: you review it and post it yourself.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Gateways</span>
-        <h3>Test every gateway</h3>
-        <p>Pings each gateway's official speed-test server, as listed in the game's own <code>gateway_list.txt</code>.</p>
+  <section>
+    <div class="wrap">
+      <div class="steps reveal">
+        <div class="step"><h3>Runs beside the game</h3><p>Start it once. It sits in the tray, at low priority, and wakes up when PoE2 starts.</p></div>
+        <div class="step"><h3>Reads what's already there</h3><p>The game's own log, Windows crash records, performance counters, graphics events and your GPU's sensors.</p></div>
+        <div class="step"><h3>Tells you what it means</h3><p>Why a crash happened and what to try, which gateway suits each map, and whether the problem is on your PC or the server.</p></div>
       </div>
     </div>
   </section>
 
-  <section>
-    <h2>A quick look</h2>
-    <p class="sub">Shown with demo data.</p>
-    <div class="tour">
-      <figure><img src="img/maps.png" width="426" height="606" alt="Maps tab: runs, load and connect times per map and gateway" loading="lazy">
-        <figcaption><b>Maps</b>: runs, load time, connect time, ping, disconnect and crash rates per map and gateway.</figcaption></figure>
-      <figure><img src="img/insights.png" width="426" height="606" alt="Insights tab: gateway comparisons" loading="lazy">
-        <figcaption><b>Insights</b>: one line per gateway pair, with a confidence label.</figcaption></figure>
-      <figure><img src="img/settings.png" width="426" height="606" alt="Settings tab" loading="lazy">
-        <figcaption><b>Settings</b>: log location, sampling, FPS and GPU sensors, alerts and report options.</figcaption></figure>
+  <section id="features">
+    <div class="wrap">
+      <div class="center reveal">
+        <p class="kicker">Features</p>
+        <h2>Everything you'd dig through Event Viewer for</h2>
+        <p class="sub">It joins the game's log with Windows' own records, so you don't have to.</p>
+      </div>
+      <div class="features">
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-crash"/></svg></div>
+          <h3>Explains each crash</h3>
+          <p>It spots exits without "Closing game gracefully" and matches them with Windows crash records. Then it names the likely cause (game bug, GPU driver, overlay, memory, disk or hardware) and lists fixes, in order.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-map"/></svg></div>
+          <h3>Tracks every map run</h3>
+          <p>Gateway, instance server, connect time, load time, disconnects and crashes for every area, straight from the log, including your history from before you installed it.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-trend"/></svg></div>
+          <h3>Honest gateway trends</h3>
+          <p>"Digsite: Texas loads in 1.0s vs 1.9s." It only compares runs from the same game version, labels each trend Low, Medium or High confidence, and says when there isn't enough data yet.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-gauge"/></svg></div>
+          <h3>FPS without extra tools</h3>
+          <p>Average and 1% low FPS, counted from Windows' own graphics events: the same source PresentMon and NVIDIA FrameView use. Nothing else to install.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-temp"/></svg></div>
+          <h3>GPU temperature and slowdowns</h3>
+          <p>Temperature, power, clocks and the driver's slowdown reasons, read through the NVIDIA or AMD driver. The header turns amber when the card is throttling from heat.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-send"/></svg></div>
+          <h3>Reports for Grinding Gear Games</h3>
+          <p>When the evidence points at the game or the servers, it builds a redacted report and zip, with chat, account and folder names removed. You review it and post it yourself.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-search"/></svg></div>
+          <h3>Discover crash</h3>
+          <p>Game closed and the sidecar wasn't running, or didn't notice? One button re-reads the log and Windows' records for the last 48 hours.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-wifi"/></svg></div>
+          <h3>Test every gateway</h3>
+          <p>Pings each gateway's official speed-test server, as listed in the game's own <code>gateway_list.txt</code>, so you can see which is closest right now.</p></div>
+        <div class="card reveal"><div class="icon"><svg width="22" height="22"><use href="#i-shield"/></svg></div>
+          <h3>Private by design</h3>
+          <p>Your data stays in one local database. Chat, whispers, guild and party lines are skipped and never stored. There's no account, telemetry or update check.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="crash-help">
+    <div class="wrap split">
+      <div class="reveal">
+        <p class="kicker">Crash help</p>
+        <h2>A crash report you can act on</h2>
+        <p class="sub" style="margin-bottom:28px">Instead of "the game closed", you get the evidence, a likely cause and a short list of fixes, most likely first.</p>
+        <ul class="points">
+          <li><svg width="22" height="22"><use href="#i-check"/></svg><span><b>Evidence, not guesses.</b> The faulting module, exception code and offset, GPU driver resets, hardware errors and memory pressure, each with its time relative to the crash.</span></li>
+          <li><svg width="22" height="22"><use href="#i-check"/></svg><span><b>Patterns over days.</b> Repeated crashes on the same game build, crashes at many different code locations, or a GPU that keeps resetting.</span></li>
+          <li><svg width="22" height="22"><use href="#i-check"/></svg><span><b>Your GPU's own readings.</b> If the card was at its temperature limit or its power protection tripped just before, that fix goes first.</span></li>
+          <li><svg width="22" height="22"><use href="#i-check"/></svg><span><b>Knows when it isn't you.</b> Crashes inside the game's own code are flagged as worth reporting to GGG, with the details they need.</span></li>
+        </ul>
+      </div>
+      <figure class="report reveal" style="margin:0" aria-label="Example crash report">
+        <div class="report-bar">PoE2 Sidecar · Crashes<span class="pill">Example</span></div>
+        <div class="report-body">
+          <h4>The graphics driver timed out (TDR)</h4>
+          <div class="meta">Crash · High confidence · Digsite · California (US)<span class="tag warn">GPU driver</span></div>
+          <h5>What happened</h5>
+          <ul>
+            <li>Windows reset the graphics driver near the time of the crash. That happens when the GPU stops responding for about 2 seconds.</li>
+            <li>The GPU was at its temperature limit just before this (<span class="hl">peak 89°C</span>, the driver was lowering clocks to cool it).</li>
+            <li>Your graphics driver reset 6 times in the 7 days before this crash. Repeated resets point to GPU instability, independent of the game.</li>
+          </ul>
+          <h5>Try these, in order</h5>
+          <ol>
+            <li>Cool the GPU<span>Clean dust, improve airflow, use a stronger fan curve, or cap the power limit at 80-90%.</span></li>
+            <li>Clean-install the graphics driver<span>Use the "clean install" option, or roll back one version if this started after an update.</span></li>
+            <li>Try the Vulkan renderer<span>Options › Graphics › Renderer. Driver bugs are often renderer-specific.</span></li>
+            <li>Remove GPU overclocks and undervolts</li>
+          </ol>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section id="tour">
+    <div class="wrap center">
+      <div class="reveal">
+        <p class="kicker">A quick look</p>
+        <h2>Small window, plenty of answers</h2>
+        <p class="sub">Shown with demo data. The window sits happily next to the game in borderless windowed mode.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Screens">
+        <button role="tab" id="tab-maps" aria-controls="p-maps" aria-selected="true">Maps</button>
+        <button role="tab" id="tab-insights" aria-controls="p-insights" aria-selected="false" tabindex="-1">Insights</button>
+        <button role="tab" id="tab-settings" aria-controls="p-settings" aria-selected="false" tabindex="-1">Settings</button>
+      </div>
+      <div class="panel tour" id="p-maps" role="tabpanel" aria-labelledby="tab-maps">
+        <img src="img/maps.png" width="424" height="604" loading="lazy" alt="Maps tab: runs, load time, connect time, ping, disconnect and crash rates for each map and gateway.">
+        <div><h3>Every map, every gateway</h3>
+          <p>One row per map and gateway for the period you pick (the past week by default).</p>
+          <ul><li>Runs, average load time and median connect time</li><li>Ping, disconnect rate and crash rate</li><li>FPS for runs played while the sidecar was running</li><li>Towns, hideouts and the campaign hidden unless you ask</li></ul></div>
+      </div>
+      <div class="panel tour" id="p-insights" role="tabpanel" aria-labelledby="tab-insights" hidden>
+        <img src="img/insights.png" width="424" height="604" loading="lazy" alt="Insights tab: gateway comparisons with confidence labels.">
+        <div><h3>Comparisons you can trust</h3>
+          <p>One line per gateway pair, naming where each one wins.</p>
+          <ul><li>Only runs from the same game version are compared, so a patch can't pass for a gateway difference</li><li>Low, Medium or High confidence, from how many runs over how many days</li><li>Maps that keep disconnecting or crashing on one server are called out, with a report for GGG</li></ul></div>
+      </div>
+      <div class="panel tour" id="p-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <img src="img/settings.png" width="424" height="604" loading="lazy" alt="Settings tab: game log location, ping, sampling, FPS and GPU sensor options.">
+        <div><h3>Sensible defaults</h3>
+          <p>It finds Steam and standalone installs on its own. Everything else is a checkbox.</p>
+          <ul><li>Ping the instance server, or don't</li><li>FPS and GPU sensors on or off</li><li>Keep on top, start hidden, crash notifications</li><li>Where your GGG reports point</li></ul></div>
+      </div>
     </div>
   </section>
 
   <section id="read-only">
-    <h2>Read-only and invisible to the game</h2>
-    <p class="sub">The sidecar observes. It runs as a normal user at below-normal priority.</p>
-    <table>
-      <thead><tr><th>It does</th><th>It never does</th></tr></thead>
-      <tbody>
-        <tr><td>Reads <code>logs\Client.txt</code> with shared access, so the file is never locked</td><td>Write, move or lock any game file</td></tr>
-        <tr><td>Reads <code>poe2_production_Config.ini</code></td><td>Change game or Windows settings</td></tr>
-        <tr><td>Lists process names to see whether the game is running</td><td>Open the game process, read its memory, inject code or send input</td></tr>
-        <tr><td>Reads Windows performance counters</td><td>Hook or overlay the game's rendering</td></tr>
-        <tr><td>Reads the Application and System event logs and <code>%LOCALAPPDATA%\CrashDumps</code></td><td>Require administrator rights</td></tr>
-        <tr><td>Pings the instance server, one ICMP echo per sample (can be turned off)</td><td>Connect to game ports</td></tr>
-      </tbody>
-    </table>
+    <div class="wrap">
+      <div class="center reveal">
+        <p class="kicker">Read-only</p>
+        <h2>Invisible to the game</h2>
+        <p class="sub">The sidecar observes. It runs as a normal user, at below-normal priority, and keeps its hands off the game.</p>
+      </div>
+      <div class="ro reveal">
+        <div class="does">
+          <h3><svg width="18" height="18"><use href="#i-check"/></svg>It does</h3>
+          <ul>
+            <li><svg width="14" height="14"><use href="#i-check"/></svg><span>Read <code>logs\Client.txt</code> with shared access, so the file is never locked</span></li>
+            <li><svg width="14" height="14"><use href="#i-check"/></svg><span>Read the game's settings file</span></li>
+            <li><svg width="14" height="14"><use href="#i-check"/></svg><span>List process names to see whether the game is running</span></li>
+            <li><svg width="14" height="14"><use href="#i-check"/></svg><span>Read Windows performance counters and event logs</span></li>
+            <li><svg width="14" height="14"><use href="#i-check"/></svg><span>Count frames from Windows' own graphics events</span></li>
+            <li><svg width="14" height="14"><use href="#i-check"/></svg><span>Read GPU sensors through the NVIDIA or AMD driver</span></li>
+            <li><svg width="14" height="14"><use href="#i-check"/></svg><span>Ping the instance server once per sample (optional)</span></li>
+          </ul>
+        </div>
+        <div class="never">
+          <h3><svg width="18" height="18"><use href="#i-x"/></svg>It never</h3>
+          <ul>
+            <li><svg width="14" height="14"><use href="#i-x"/></svg><span>Writes, moves or locks any game file</span></li>
+            <li><svg width="14" height="14"><use href="#i-x"/></svg><span>Changes game, driver or Windows settings</span></li>
+            <li><svg width="14" height="14"><use href="#i-x"/></svg><span>Opens the game process or reads its memory</span></li>
+            <li><svg width="14" height="14"><use href="#i-x"/></svg><span>Injects code, hooks rendering or draws an overlay</span></li>
+            <li><svg width="14" height="14"><use href="#i-x"/></svg><span>Sends input to the game or connects to game ports</span></li>
+            <li><svg width="14" height="14"><use href="#i-x"/></svg><span>Changes clocks, fans or power limits</span></li>
+            <li><svg width="14" height="14"><use href="#i-x"/></svg><span>Needs administrator rights</span></li>
+          </ul>
+        </div>
+      </div>
+      <p class="ro-note center">Don't take our word for it: the <a href="https://github.com/Skitty4fingers/PoE2-Sidecar">source is on GitHub</a>, and every release is built from it by GitHub Actions.</p>
+    </div>
   </section>
 
   <section id="install">
-    <h2>Install</h2>
-    <p class="sub">No installer and no .NET download needed.</p>
-    <ol class="steps">
-      <li><a href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases/latest/download/PoE2Sidecar.exe">Download PoE2Sidecar.exe</a> and put it anywhere, for example in its own folder.</li>
-      <li>Run it. It finds Steam and standalone installs on its own; otherwise pick <code>Client.txt</code> on the Settings tab.</li>
-      <li>Play as usual. Closing the window hides it to the tray; exit from the tray menu.</li>
-    </ol>
-    <div class="note">
-      The exe isn't code-signed yet, so Windows SmartScreen may say it "protected your PC". Click <b>More info</b>, then
-      <b>Run anyway</b>. Each release also has a <code>PoE2Sidecar.exe.sha256</code> file to check the download against,
-      and the exe is built from the public source by GitHub Actions.
+    <div class="wrap">
+      <div class="reveal">
+        <p class="kicker">Install</p>
+        <h2>Up and running in a minute</h2>
+        <p class="sub">No installer, no .NET download, no account.</p>
+      </div>
+      <div class="install">
+        <ol class="how reveal">
+          <li><span><b><a class="dl" href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases/latest/download/PoE2Sidecar.exe">Download PoE2Sidecar.exe</a></b> and put it anywhere, for example in its own folder.</span></li>
+          <li><span><b>Run it.</b> It finds Steam and standalone installs on its own. If it can't, pick <code>Client.txt</code> on the Settings tab.</span></li>
+          <li><span><b>Play as usual.</b> Closing the window hides it to the tray; exit from the tray menu. You get a notification when a crash has been analyzed.</span></li>
+          <li><span><b>Remove it any time</b> by deleting the exe and the <code>%LOCALAPPDATA%\PoE2Sidecar</code> folder, which holds its database, settings and reports.</span></li>
+        </ol>
+        <div class="reveal">
+          <div class="box info">
+            <h3>"Windows protected your PC"</h3>
+            <p>The exe isn't code-signed yet, so SmartScreen may warn the first time. Click <b>More info</b>, then <b>Run anyway</b>.
+              Each release comes with a <code>PoE2Sidecar.exe.sha256</code> file to check your download against.</p>
+            <div class="cmd"><code id="hash-cmd">(Get-FileHash .\PoE2Sidecar.exe).Hash</code><button type="button" data-copy="hash-cmd">Copy</button></div>
+          </div>
+          <div class="box">
+            <h3>Optional: allow FPS capture</h3>
+            <p>Windows only lets administrators and the <i>Performance Log Users</i> group read graphics events. To allow it for your account, run this
+              once in an administrator PowerShell, then sign out and back in. Everything else works without it.</p>
+            <div class="cmd"><code id="perf-cmd">net localgroup "Performance Log Users" "$env:USERNAME" /add</code><button type="button" data-copy="perf-cmd">Copy</button></div>
+          </div>
+        </div>
+      </div>
     </div>
-    <p class="meta"><b>FPS (optional):</b> Windows only lets administrators and the <i>Performance Log Users</i> group read graphics events. The Settings tab shows a one-line command to add your account; run it once in an administrator terminal, then sign out and back in. Everything else works without it.</p>, settings and reports) stays on your PC in <code>%LOCALAPPDATA%\PoE2Sidecar</code>.</p>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="center reveal">
+        <p class="kicker">FAQ</p>
+        <h2>Questions</h2>
+        <p class="sub">The short answers.</p>
+      </div>
+      <div class="faq">
+        <details class="reveal"><summary>Does it touch the game at all?</summary>
+          <p>No. It never opens the game's process, reads its memory, loads anything into it or sends it input. It reads the log file the game
+            writes, plus Windows' own records. That's the same kind of thing Task Manager or Event Viewer does. It can't speak for Grinding Gear Games' rules,
+            but it does nothing that interacts with the game.</p></details>
+        <details class="reveal"><summary>Will it slow my game down?</summary>
+          <p>It runs at below-normal priority and samples every 5 seconds (you can change that). It also never sits between the game and your GPU,
+            unlike overlays and frame-rate tools that hook in.</p></details>
+        <details class="reveal"><summary>Does it send my data anywhere?</summary>
+          <p>No. There's no account, telemetry or update check. The only network traffic is one small ping to the server you're playing on
+            (which you can switch off), and gateway pings when you press <b>Test gateways</b>. Reports for GGG are files you look over and send yourself.</p></details>
+        <details class="reveal"><summary>Why does FPS show "–"?</summary>
+          <p>Windows only lets administrators and the <i>Performance Log Users</i> group read the graphics events FPS comes from.
+            The <a href="#install">install section</a> and the app's Settings tab have the one-line command to allow it.</p></details>
+        <details class="reveal"><summary>Does it work with AMD and Intel GPUs?</summary>
+          <p>FPS works on any GPU. GPU temperature and power come from the driver: NVIDIA through NVML, AMD through ADLX (not yet tested on AMD hardware).
+            Intel GPUs get everything except the GPU sensors.</p></details>
+        <details class="reveal"><summary>Why isn't my gateway in the trends?</summary>
+          <p>A gateway shows up in comparisons once it has enough runs on the same game version: 3 per map, 9 across all maps. The Insights tab
+            lists gateways that don't have enough data yet. Trends cover the past 7 days unless you pick a longer period on the Maps tab.</p></details>
+        <details class="reveal"><summary>Is this made by Grinding Gear Games?</summary>
+          <p>No. It's a fan-made, open-source tool, not affiliated with or endorsed by Grinding Gear Games.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="changelog">
+    <div class="wrap">
+      <div class="center reveal">
+        <p class="kicker">What's new</p>
+        <h2>Releases</h2>
+        <p class="sub">Full notes and older builds are on the <a href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases">releases page</a>.</p>
+      </div>
+      <div class="log">
+        <div class="rel reveal"><div><div class="v">v0.2.0</div><div class="d">Dec 17, 2026</div><span class="badge">Latest</span></div>
+          <ul>
+            <li>FPS is built in, from Windows' graphics events. PresentMon is no longer needed.</li>
+            <li>GPU temperature, power, clocks and slowdown reasons, through the NVIDIA or AMD driver.</li>
+            <li>Crash reports use the GPU's readings from the minutes before a crash, and put cooling or power fixes first when they apply.</li>
+            <li>Shorter gateway names in the Maps grid, so map names fit.</li>
+          </ul></div>
+        <div class="rel reveal"><div><div class="v">v0.1.0</div><div class="d">Dec 17, 2026</div></div>
+          <ul>
+            <li>First release: crash detection and explanations with fixes, per-map gateway trends with confidence labels, and the GGG report builder.</li>
+            <li>The Discover crash and Test gateways buttons.</li>
+          </ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap reveal">
+      <img src="img/logo.svg" alt="" width="64" height="64">
+      <h2>Next time it crashes, you'll know why.</h2>
+      <p class="sub">Free, open source, and about a minute to set up.</p>
+      <div class="actions">
+        <a class="btn btn-primary dl" href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases/latest/download/PoE2Sidecar.exe">
+          <svg width="18" height="18"><use href="#i-download"/></svg>Download for Windows</a>
+        <a class="btn btn-ghost" href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases">All releases<svg width="16" height="16"><use href="#i-arrow"/></svg></a>
+      </div>
+    </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    PoE2 Sidecar is a fan-made tool. It is not affiliated with or endorsed by Grinding Gear Games.
-    Path of Exile is a trademark of Grinding Gear Games.
-    · <a href="https://github.com/Skitty4fingers/PoE2-Sidecar">Source on GitHub</a>
+    <div>PoE2 Sidecar is a fan-made tool, not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.<br>
+      Released under the <a href="https://github.com/Skitty4fingers/PoE2-Sidecar/blob/main/LICENSE">MIT license</a>.</div>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Skitty4fingers/PoE2-Sidecar">Source</a>
+      <a href="https://github.com/Skitty4fingers/PoE2-Sidecar/releases">Releases</a>
+      <a href="https://github.com/Skitty4fingers/PoE2-Sidecar/issues">Report a problem</a>
+    </nav>
   </div>
 </footer>
 
 <script>
-  // Show the latest version and size next to the download button when the GitHub API answers.
+  // Latest release: version, size and date next to the download button.
   fetch('https://api.github.com/repos/Skitty4fingers/PoE2-Sidecar/releases/latest')
     .then(r => r.ok ? r.json() : null)
     .then(rel => {
       if (!rel) return;
       const exe = (rel.assets || []).find(a => a.name === 'PoE2Sidecar.exe');
+      const meta = document.getElementById('release-meta');
       const parts = [rel.tag_name];
-      if (exe) parts.push((exe.size / 1048576).toFixed(0) + ' MB');
-      parts.push(new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }));
-      document.getElementById('release-meta').textContent =
-        parts.join(' · ') + ' · Windows 10/11, 64-bit · single file, nothing to install';
+      if (exe) parts.push(Math.round(exe.size / 1048576) + ' MB');
+      parts.push('Released ' + new Date(rel.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }));
+      parts.push('64-bit Windows 10/11');
+      meta.replaceChildren(...parts.map(t => Object.assign(document.createElement('span'), { textContent: t })));
+      document.querySelectorAll('a.btn.dl').forEach(a => a.setAttribute('aria-label', `Download PoE2Sidecar.exe ${rel.tag_name}`));
     })
     .catch(() => {});
+
+  // Screen tabs (arrow keys move between them).
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function select(tab) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', e => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      const next = tabs[(i + d + tabs.length) % tabs.length];
+      select(next); next.focus();
+    });
+  });
+
+  // Copy buttons.
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+    const text = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+    catch { b.textContent = 'Select it'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+  }));
+
+  // Fade sections in as they scroll into view.
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }),
+      { rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+  } else {
+    document.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+  }
 </script>
 </body>
 </html>

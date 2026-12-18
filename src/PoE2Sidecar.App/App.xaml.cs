@@ -42,7 +42,8 @@ public partial class App : Application
         if (snapDir is not null)
         {
             _engine.Start();
-            _ = Snapshots.RenderAndExitAsync(_window, vm, snapDir, ExitApp);
+            _ = Snapshots.RenderAndExitAsync(_window, vm, snapDir, ExitApp,
+                double.TryParse(ArgValue(e.Args, "--snapshot-scale"), System.Globalization.CultureInfo.InvariantCulture, out var sc) ? sc : 0);
             return;
         }
 

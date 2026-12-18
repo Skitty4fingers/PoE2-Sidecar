@@ -105,6 +105,7 @@ Data (SQLite database, settings, reports) lives in `%LOCALAPPDATA%\PoE2Sidecar`.
 - `--data <folder>` uses another data folder.
 - `--snapshot <folder>` renders each tab to PNG from an off-screen window, then exits (for checking the UI without stealing focus).
 - `--no-game` ignores a running game and shows stored data only (with `--snapshot`, for demo screenshots).
+- `--snapshot-scale <n>` renders snapshots at n× (e.g. `2` for the website images) instead of the monitor's scale.
 
 To run the smoke test against a real install: `$env:POE2_SIDECAR_SMOKE="1"; dotnet test --filter RealLogSmokeTest`.
 

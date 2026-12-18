@@ -11,7 +11,7 @@ namespace PoE2Sidecar.App;
 /// </summary>
 internal static class Snapshots
 {
-    public static async Task RenderAndExitAsync(MainWindow window, MainViewModel vm, string folder, Action exit)
+    public static async Task RenderAndExitAsync(MainWindow window, MainViewModel vm, string folder, Action exit, double scale = 0)
     {
         Directory.CreateDirectory(folder);
         window.ShowActivated = false;
@@ -32,17 +32,23 @@ internal static class Snapshots
             vm.SelectedTab = tab;
             await Task.Delay(800);
             window.UpdateLayout();
-            Save(window, Path.Combine(folder, $"{tab + 1}-{names[tab]}.png"));
+            Save(window, Path.Combine(folder, $"{tab + 1}-{names[tab]}.png"), scale);
         }
         exit();
     }
 
-    private static void Save(Window w, string path)
+    /// <summary>Renders at the monitor's scale, or at <paramref name="scale"/> (e.g. 2 for crisp website images) when given.</summary>
+    private static void Save(Window w, string path, double scale)
     {
         var dpi = VisualTreeHelper.GetDpi(w);
-        var bmp = new RenderTargetBitmap((int)(w.ActualWidth * dpi.DpiScaleX), (int)(w.ActualHeight * dpi.DpiScaleY),
-            dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        bmp.Render(w);
+        double sx = scale > 0 ? scale : dpi.DpiScaleX, sy = scale > 0 ? scale : dpi.DpiScaleY;
+        // Render the content, not the window: the window's size also counts its invisible resize border.
+        var root = w.Content as FrameworkElement ?? (FrameworkElement)w;
+        if (root is System.Windows.Controls.Panel { Background: null } panel) panel.Background = w.Background; // the window paints it otherwise
+        root.UpdateLayout();
+        var bmp = new RenderTargetBitmap((int)Math.Round(root.ActualWidth * sx), (int)Math.Round(root.ActualHeight * sy),
+            96 * sx, 96 * sy, PixelFormats.Pbgra32);
+        bmp.Render(root);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(bmp));
         using var fs = File.Create(path);
