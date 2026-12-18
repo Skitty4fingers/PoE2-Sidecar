@@ -1,0 +1,54 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build PoE2Sidecar.exe and attach it to a GitHub release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to (re)build, e.g. v0.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test -c Release
+
+      - name: Publish single-file exe
+        shell: pwsh
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          dotnet publish src/PoE2Sidecar.App -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none `
+            -p:Version=$version -o out
+          Get-FileHash out/PoE2Sidecar.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  PoE2Sidecar.exe" } |
+            Set-Content out/PoE2Sidecar.exe.sha256 -Encoding ascii
+
+      - name: Create or update release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:TAG --title "PoE2 Sidecar $env:TAG" --generate-notes
+          }
+          gh release upload $env:TAG out/PoE2Sidecar.exe out/PoE2Sidecar.exe.sha256 --clobber

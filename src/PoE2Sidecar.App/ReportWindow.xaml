@@ -1,0 +1,27 @@
+<Window x:Class="PoE2Sidecar.App.ReportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Report for Grinding Gear Games" Width="640" Height="620" MinWidth="460" MinHeight="360"
+        Background="{StaticResource Bg}" WindowStartupLocation="CenterScreen">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Grid.Row="1" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8">
+            Nothing has been sent. Review the text below (chat, your Windows user name and folder names were removed),
+            fill in what you already tried, then post it on GGG's feedback forum or email it to support with the zip attached.
+        </TextBlock>
+        <TextBox x:Name="BodyText" Grid.Row="2" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                 FontFamily="Consolas" FontSize="11"/>
+        <WrapPanel Grid.Row="3" Margin="0,10,0,0">
+            <Button Content="Copy text" Click="Copy_Click" Style="{StaticResource Primary}" Margin="0,0,6,6"/>
+            <Button Content="Open report folder" Click="OpenFolder_Click" Margin="0,0,6,6"/>
+            <Button Content="Open GGG feedback forum" Click="OpenForum_Click" Margin="0,0,6,6"/>
+            <Button Content="Email GGG support…" Click="Email_Click" Margin="0,0,6,6"/>
+        </WrapPanel>
+    </Grid>
+</Window>
