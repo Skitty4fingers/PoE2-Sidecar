@@ -105,3 +105,7 @@ tests/PoE2Sidecar.Tests   Unit tests built from real Client.txt lines, plus an o
   3 runs on each; all maps together need 9 runs per gateway. Only runs from game versions played on both gateways are
   compared, so a patch can't pass for a gateway difference. Each comparison carries a confidence label based on how many
   runs, over how many days, the thinner side has.
+
+## License
+
+[MIT](LICENSE). Path of Exile is a trademark of Grinding Gear Games; this project is not affiliated with them.
